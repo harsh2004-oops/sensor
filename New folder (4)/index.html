@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Glasses for Blind People — Arduino Project</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --green: #00e676;
+    --yellow: #ffd600;
+    --red: #ff1744;
+    --bg: #0a0e1a;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf6;
+    --muted: #8892a4;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Sora', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* HEADER */
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 36px; height: 36px; background: var(--green); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .logo-text { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+  .logo-text span { color: var(--green); }
+  .status-pill { display: flex; align-items: center; gap: 8px; background: rgba(0,230,118,0.1); border: 1px solid rgba(0,230,118,0.3); border-radius: 20px; padding: 6px 14px; font-size: 12px; font-family: var(--mono); color: var(--green); }
+  .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+  main { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* HERO */
+  .hero { text-align: center; padding: 3rem 0 2.5rem; }
+  .hero-badge { display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: var(--green); background: rgba(0,230,118,0.08); border: 1px solid rgba(0,230,118,0.2); border-radius: 4px; padding: 4px 12px; margin-bottom: 1.5rem; text-transform: uppercase; }
+  .hero h1 { font-size: clamp(28px, 5vw, 46px); font-weight: 700; line-height: 1.15; letter-spacing: -1px; margin-bottom: 1rem; }
+  .hero h1 em { font-style: normal; color: var(--green); }
+  .hero p { font-size: 15px; color: var(--muted); max-width: 520px; margin: 0 auto; line-height: 1.7; }
+
+  /* HW DIAGRAM */
+  .hw-diagram { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 2rem; }
+  .section-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 8px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .hw-nodes { display: flex; align-items: center; justify-content: center; gap: 0; flex-wrap: nowrap; }
+  .hw-node { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .hw-box {
+    width: 96px; height: 72px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; border: 1.5px solid; cursor: default;
+    transition: transform 0.2s;
+  }
+  .hw-box:hover { transform: translateY(-3px); }
+  .hw-box .icon { font-size: 22px; }
+  .hw-box .name { font-size: 10px; font-weight: 600; font-family: var(--mono); }
+  .hw-node .sub { font-size: 9px; color: var(--muted); text-align: center; }
+  .node-sensor { background: rgba(33,150,243,0.1); border-color: rgba(33,150,243,0.4); }
+  .node-sensor .name { color: #64b5f6; }
+  .node-arduino { background: rgba(0,230,118,0.08); border-color: rgba(0,230,118,0.35); }
+  .node-arduino .name { color: var(--green); }
+  .node-buzzer { background: rgba(255,214,0,0.08); border-color: rgba(255,214,0,0.35); }
+  .node-buzzer .name { color: var(--yellow); }
+  .node-glasses { background: rgba(171,71,188,0.1); border-color: rgba(171,71,188,0.4); }
+  .node-glasses .name { color: #ce93d8; }
+  .hw-wire { display: flex; align-items: center; margin: 0 4px; position: relative; }
+  .wire-track { width: 40px; height: 2px; background: var(--border); border-radius: 1px; position: relative; overflow: hidden; }
+  .wire-track::after { content: ''; position: absolute; left: -100%; top: 0; width: 40%; height: 100%; background: linear-gradient(90deg, transparent, var(--green), transparent); animation: wireflow 1.4s linear infinite; }
+  @keyframes wireflow { 0%{left:-40%} 100%{left:100%} }
+
+  /* SIM PANEL */
+  .sim-panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 2rem; }
+
+  .slider-wrap { margin-bottom: 1.5rem; }
+  .slider-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .slider-header label { font-size: 13px; color: var(--muted); }
+  .dist-display { font-family: var(--mono); font-size: 24px; font-weight: 700; color: var(--text); }
+  .dist-display span { font-size: 13px; font-weight: 400; color: var(--muted); }
+
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 6px;
+    border-radius: 3px; outline: none; cursor: pointer;
+    background: var(--bg3);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--green);
+    border: 3px solid var(--bg2); cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .zone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .zone-card { border-radius: 10px; padding: 12px; text-align: center; border: 1.5px solid transparent; transition: all 0.25s; opacity: 0.45; }
+  .zone-card.active { opacity: 1; transform: scale(1.04); }
+  .zone-card .zn { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 3px; }
+  .zone-card .zr { font-size: 10px; color: var(--muted); }
+  .zc-safe { background: rgba(0,230,118,0.07); border-color: rgba(0,230,118,0.3); }
+  .zc-safe .zn { color: var(--green); }
+  .zc-safe.active { background: rgba(0,230,118,0.12); border-color: var(--green); box-shadow: 0 0 16px rgba(0,230,118,0.2); }
+  .zc-warn { background: rgba(255,214,0,0.07); border-color: rgba(255,214,0,0.3); }
+  .zc-warn .zn { color: var(--yellow); }
+  .zc-warn.active { background: rgba(255,214,0,0.12); border-color: var(--yellow); box-shadow: 0 0 16px rgba(255,214,0,0.2); }
+  .zc-danger { background: rgba(255,23,68,0.07); border-color: rgba(255,23,68,0.3); }
+  .zc-danger .zn { color: var(--red); }
+  .zc-danger.active { background: rgba(255,23,68,0.12); border-color: var(--red); box-shadow: 0 0 16px rgba(255,23,68,0.2); }
+
+  /* BUZZER DISPLAY */
+  .buzzer-row { display: flex; align-items: center; gap: 16px; background: var(--bg3); border-radius: 12px; padding: 14px 16px; }
+  .buzzer-orb { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; border: 2px solid var(--border); flex-shrink: 0; transition: all 0.1s; }
+  .buzzer-orb.active-warn { border-color: var(--yellow); background: rgba(255,214,0,0.12); }
+  .buzzer-orb.active-danger { border-color: var(--red); background: rgba(255,23,68,0.12); }
+  .buzzer-info { flex: 1; }
+  .buzzer-status { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .buzzer-sub { font-size: 12px; color: var(--muted); }
+  .wave { display: flex; align-items: flex-end; gap: 3px; height: 22px; margin-top: 8px; }
+  .wbar { width: 5px; border-radius: 2px; background: var(--yellow); transition: height 0.1s; }
+
+  /* NOTIFICATIONS */
+  .notif-section { margin-bottom: 2rem; }
+  .notif-list { display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
+  .notif-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 10px; border: 1px solid; animation: notifIn 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes notifIn { from{opacity:0;transform:translateY(-10px) scale(0.97)} to{opacity:1;transform:none} }
+  .notif-item.n-safe { background: rgba(0,230,118,0.06); border-color: rgba(0,230,118,0.25); }
+  .notif-item.n-warn { background: rgba(255,214,0,0.06); border-color: rgba(255,214,0,0.25); }
+  .notif-item.n-danger { background: rgba(255,23,68,0.06); border-color: rgba(255,23,68,0.25); }
+  .n-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .n-body { flex: 1; }
+  .n-title { font-size: 13px; font-weight: 600; }
+  .n-safe .n-title { color: var(--green); }
+  .n-warn .n-title { color: var(--yellow); }
+  .n-danger .n-title { color: var(--red); }
+  .n-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .n-time { font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .empty-notif { font-size: 13px; color: var(--muted); font-style: italic; text-align: center; padding: 12px 0; }
+
+  /* INFO CARDS */
+  .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 2rem; }
+  @media(min-width:600px){ .info-grid { grid-template-columns: repeat(4,1fr); } }
+  .info-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .info-card .ic-l { font-size: 10px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .info-card .ic-v { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  /* ABSTRACT */
+  .abstract-card { background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; }
+  .abstract-card p { font-size: 14px; line-height: 1.8; color: var(--muted); }
+
+  /* HOW IT WORKS */
+  .how-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 2rem; }
+  @media(min-width:600px){ .how-grid { grid-template-columns: repeat(3,1fr); } }
+  .how-step { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .step-num { font-family: var(--mono); font-size: 10px; color: var(--green); margin-bottom: 8px; }
+  .step-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .step-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* FOOTER */
+  footer { text-align: center; border-top: 1px solid var(--border); padding: 2rem 1.5rem; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🥽</div>
+    <div class="logo-text">Smart<span>Glasses</span></div>
+  </div>
+  <div class="status-pill"><div class="pulse-dot"></div>System Online</div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="hero-badge">Arduino Project · 2025</div>
+    <h1>Smart Glasses<br/>for <em>Blind People</em></h1>
+    <p>An assistive obstacle detection system using ultrasonic sensing and audio alerts to help visually impaired individuals navigate safely.</p>
+  </div>
+
+  <!-- Hardware Diagram -->
+  <div class="hw-diagram">
+    <div class="section-label">Hardware Overview</div>
+    <div class="hw-nodes">
+      <div class="hw-node">
+        <div class="hw-box node-sensor"><span class="icon">📡</span><span class="name">HC-SR04</span></div>
+        <span class="sub">Ultrasonic Sensor</span>
+      </div>
+      <div class="hw-wire"><div class="wire-track"></div></div>
+      <div class="hw-node">
+        <div class="hw-box node-arduino"><span class="icon">🔲</span><span class="name">ARDUINO</span></div>
+        <span class="sub">Nano MCU</span>
+      </div>
+      <div class="hw-wire"><div class="wire-track"></div></div>
+      <div class="hw-node">
+        <div class="hw-box node-buzzer" id="hwBuzzerBox"><span class="icon">🔔</span><span class="name">BUZZER</span></div>
+        <span class="sub">Audio Alert</span>
+      </div>
+      <div class="hw-wire"><div class="wire-track"></div></div>
+      <div class="hw-node">
+        <div class="hw-box node-glasses"><span class="icon">🥽</span><span class="name">GLASSES</span></div>
+        <span class="sub">Worn by user</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Simulation -->
+  <div class="sim-panel">
+    <div class="section-label">Live Sensor Simulation</div>
+    <div class="slider-wrap">
+      <div class="slider-header">
+        <label>Move slider to simulate obstacle distance</label>
+        <div class="dist-display"><span id="distNum">180</span> <span>cm</span></div>
+      </div>
+      <input type="range" id="distSlider" min="5" max="200" value="180" step="1" />
+    </div>
+
+    <div class="zone-grid">
+      <div class="zone-card zc-safe active" id="zSafe"><div class="zn">SAFE</div><div class="zr">100 – 200 cm</div></div>
+      <div class="zone-card zc-warn" id="zWarn"><div class="zn">WARNING</div><div class="zr">40 – 100 cm</div></div>
+      <div class="zone-card zc-danger" id="zDanger"><div class="zn">DANGER</div><div class="zr">0 – 40 cm</div></div>
+    </div>
+
+    <div class="buzzer-row">
+      <div class="buzzer-orb" id="buzzerOrb">🔔</div>
+      <div class="buzzer-info">
+        <div class="buzzer-status" id="bStatus">Path clear — no obstacle detected</div>
+        <div class="buzzer-sub" id="bSub">Buzzer is OFF</div>
+        <div class="wave" id="waveBars">
+          <div class="wbar" style="height:3px" id="w1"></div>
+          <div class="wbar" style="height:3px" id="w2"></div>
+          <div class="wbar" style="height:3px" id="w3"></div>
+          <div class="wbar" style="height:3px" id="w4"></div>
+          <div class="wbar" style="height:3px" id="w5"></div>
+          <div class="wbar" style="height:3px" id="w6"></div>
+          <div class="wbar" style="height:3px" id="w7"></div>
+          <div class="wbar" style="height:3px" id="w8"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications -->
+  <div class="notif-section">
+    <div class="section-label">Alert Notifications</div>
+    <div class="notif-list" id="notifList">
+      <div class="empty-notif" id="emptyNotif">Move the slider above to trigger alerts...</div>
+    </div>
+  </div>
+
+  <!-- Info Cards -->
+  <div class="info-grid">
+    <div class="info-card"><div class="ic-l">Microcontroller</div><div class="ic-v">Arduino Nano</div></div>
+    <div class="info-card"><div class="ic-l">Sensor</div><div class="ic-v">HC-SR04</div></div>
+    <div class="info-card"><div class="ic-l">Alert Output</div><div class="ic-v">Piezo Buzzer</div></div>
+    <div class="info-card"><div class="ic-l">Detection Range</div><div class="ic-v">2 – 200 cm</div></div>
+  </div>
+
+  <!-- Abstract -->
+  <div class="abstract-card">
+    <div class="section-label">Project Abstract</div>
+    <p>The Smart Glasses for Blind People is an assistive system designed to help visually impaired individuals detect obstacles and navigate safely. The system uses an ultrasonic sensor connected to an Arduino Nano to measure distance from obstacles. Based on the distance, the system provides alerts through a buzzer. As the object gets closer, the beep speed increases — helping the user understand how near the obstacle is. This system is low-cost, portable, and easy to use, making it suitable for daily use.</p>
+  </div>
+
+  <!-- How it works -->
+  <div class="section-label">How It Works</div>
+  <div class="how-grid">
+    <div class="how-step">
+      <div class="step-num">STEP 01</div>
+      <div class="step-title">Sensor Measures Distance</div>
+      <div class="step-desc">The HC-SR04 ultrasonic sensor sends a sound pulse and measures the time it takes to bounce back from an obstacle.</div>
+    </div>
+    <div class="how-step">
+      <div class="step-num">STEP 02</div>
+      <div class="step-title">Arduino Processes Signal</div>
+      <div class="step-desc">Arduino Nano calculates the distance in cm and determines which alert zone the obstacle falls in: Safe, Warning, or Danger.</div>
+    </div>
+    <div class="how-step">
+      <div class="step-num">STEP 03</div>
+      <div class="step-title">Buzzer Alerts the User</div>
+      <div class="step-desc">The buzzer beeps slowly for warnings and rapidly for danger. Closer the obstacle, faster the beep — giving the user clear audio feedback.</div>
+    </div>
+  </div>
+</main>
+
+<footer>Smart Glasses for Blind People · Arduino Nano + HC-SR04 + Buzzer · Student Project 2025</footer>
+
+<script>
+  const slider = document.getElementById('distSlider');
+  const distNum = document.getElementById('distNum');
+  const zSafe = document.getElementById('zSafe');
+  const zWarn = document.getElementById('zWarn');
+  const zDanger = document.getElementById('zDanger');
+  const buzzerOrb = document.getElementById('buzzerOrb');
+  const hwBuzzerBox = document.getElementById('hwBuzzerBox');
+  const bStatus = document.getElementById('bStatus');
+  const bSub = document.getElementById('bSub');
+  const notifList = document.getElementById('notifList');
+  const emptyNotif = document.getElementById('emptyNotif');
+  const wBars = [1,2,3,4,5,6,7,8].map(i => document.getElementById('w'+i));
+
+  let beepInterval = null;
+  let beepOn = false;
+  let lastZone = 'safe';
+  let audioCtx = null;
+  let notifCount = 0;
+
+  function getZone(d) {
+    if (d >= 100) return 'safe';
+    if (d >= 40) return 'warn';
+    return 'danger';
+  }
+
+  function getBeepMs(d) {
+    if (d >= 100) return 0;
+    if (d >= 70) return 1100;
+    if (d >= 40) return 650;
+    if (d >= 20) return 300;
+    return 130;
+  }
+
+  function playBeep(freq, dur) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'square';
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch(e) {}
+  }
+
+  function animBars(on, d) {
+    if (!on) { wBars.forEach(b => b.style.height = '3px'); return; }
+    const base = Math.round((100 - Math.min(d, 100)) / 100 * 18);
+    wBars.forEach((b, i) => {
+      const h = Math.max(3, base - i * 1.5 + Math.random() * 6);
+      b.style.height = Math.round(h) + 'px';
+    });
+  }
+
+  function addNotif(type, title, desc) {
+    if (emptyNotif) emptyNotif.remove();
+    notifCount++;
+    const now = new Date();
+    const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + ':' + now.getSeconds().toString().padStart(2,'0');
+    const icons = { safe: '✅', warn: '⚠️', danger: '🚨' };
+    const el = document.createElement('div');
+    el.className = 'notif-item n-' + type;
+    el.innerHTML = `<span class="n-icon">${icons[type]}</span><div class="n-body"><div class="n-title">${title}</div><div class="n-desc">${desc}</div></div><span class="n-time">${time}</span>`;
+    notifList.insertBefore(el, notifList.firstChild);
+    const all = notifList.querySelectorAll('.notif-item');
+    if (all.length > 5) all[all.length - 1].remove();
+  }
+
+  function update() {
+    const d = parseInt(slider.value);
+    distNum.textContent = d;
+    const zone = getZone(d);
+    const speed = getBeepMs(d);
+
+    zSafe.classList.toggle('active', zone === 'safe');
+    zWarn.classList.toggle('active', zone === 'warn');
+    zDanger.classList.toggle('active', zone === 'danger');
+
+    if (zone !== lastZone) {
+      if (zone === 'warn') {
+        addNotif('warn', 'Obstacle Detected', 'Object at ' + d + ' cm — slow beeping started. Slow down.');
+      } else if (zone === 'danger') {
+        addNotif('danger', 'DANGER! Very Close Obstacle', 'Object at ' + d + ' cm — rapid beeping! Stop or turn immediately.');
+      } else {
+        addNotif('safe', 'Path is Clear', 'No obstacle within 100 cm. Buzzer turned off.');
+      }
+      lastZone = zone;
+    }
+
+    if (beepInterval) { clearInterval(beepInterval); beepInterval = null; }
+
+    if (zone === 'safe') {
+      bStatus.textContent = 'Path clear — no obstacle detected';
+      bSub.textContent = 'Buzzer is OFF';
+      buzzerOrb.className = 'buzzer-orb';
+      buzzerOrb.style.opacity = '1';
+      hwBuzzerBox.style.background = '';
+      animBars(false, d);
+    } else {
+      if (zone === 'warn') {
+        bStatus.textContent = 'Obstacle ahead — slow beeping';
+        bSub.textContent = 'Buzzer ON — slow down';
+        buzzerOrb.className = 'buzzer-orb active-warn';
+        hwBuzzerBox.style.background = 'rgba(255,214,0,0.15)';
+      } else {
+        bStatus.textContent = 'DANGER! Object very close!';
+        bSub.textContent = 'Buzzer ON — stop or turn!';
+        buzzerOrb.className = 'buzzer-orb active-danger';
+        hwBuzzerBox.style.background = 'rgba(255,23,68,0.15)';
+      }
+      beepInterval = setInterval(() => {
+        beepOn = !beepOn;
+        buzzerOrb.style.opacity = beepOn ? '1' : '0.35';
+        animBars(beepOn, d);
+        if (beepOn) playBeep(zone === 'danger' ? 880 : 520, speed / 2000);
+      }, speed / 2);
+    }
+  }
+
+  slider.addEventListener('input', update);
+  update();
+</script>
+</body>
+</html>
